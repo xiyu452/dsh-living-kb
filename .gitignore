@@ -1,0 +1,26 @@
+# dependencies
+node_modules/
+.pnpm-store/
+
+# local plugin runtime data (never publish a vault, vectors, or model cache)
+living.db
+living.db-*
+ui-state.json
+models/
+*.tgz
+*.log
+
+# environment / secrets
+.env
+.env.*
+*.pem
+*.key
+settings.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.bak
+*.bak-*

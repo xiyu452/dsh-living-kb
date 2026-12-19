@@ -1,0 +1,37 @@
+# dsh-living-kb bundle patch.
+#
+# Portable defaults: the vault lives under $DSH_HOME/living-kb with the inbox
+# at <root>/inbox and the embedding model cache at <root>/models. Override
+# `root`, `inbox`, `embedding.cacheDir` etc. in your own profile if you want
+# the vault on the Desktop or another disk.
+- insert:
+    - id: dsh-living-kb
+      name: 'dsh-living-kb'
+      config:
+        maxFileBytes: 52428800
+        chunkChars: 1200
+        chunkOverlap: 160
+        searchLimit: 6
+        livePromptChars: 4000
+        # Local semantic retrieval: BM25 + dense Chinese embeddings + RRF.
+        # The embedding model is independent of the generative model and runs
+        # locally through @huggingface/transformers (ONNX). No API key is used;
+        # vectors live in living.db and never enter the conversation context.
+        embedding:
+          enabled: true
+          provider: local
+          model: 'Xenova/bge-small-zh-v1.5'
+          dtype: q8
+          remoteHost: 'https://hf-mirror.com/'
+          maxChars: 700
+          batchSize: 16
+          rrfK: 60
+          # Keyword-style queries: balanced. Natural-language questions:
+          # trust dense recall more and damp noisy Han-bigram BM25 matches.
+          vectorWeight: 0.9
+          lexicalWeight: 1.0
+          questionVectorWeight: 1.6
+          questionLexicalWeight: 0.4
+          minSimilarity: 0.42
+          warmup: true
+          allowDownload: true

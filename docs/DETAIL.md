@@ -1,0 +1,37 @@
+# Living knowledge base: live + dead stores
+
+**A local, model-agnostic, portable knowledge base for DSH.** It supports any number of named libraries, and every library (for example “Study notes”, “Research methods”, “Company policies”) has its own dead and live compartments. For example, the data root can live on the Desktop at `<你的桌面>\活知识库\`: put source files under `死库投料区\<library>\` and say “同步我的知识库资料” (`lkb_sync_inbox`) to ingest them; adding a subfolder creates another library. Originals stay in the inbox, `libraries\<library>\dead\` holds read-only extracted copies, and `libraries\<library>\live\` is the model-editable live store.
+
+Each library's two compartments:
+
+- **Dead store (dead)**: material you provide. `lkb_ingest` only reads the files/folders you point it to, extracts Markdown, TXT, HTML, PDF, DOCX, XLSX, PPTX and EPUB text, chunks it by headings and sentence boundaries, and indexes it with SQLite FTS5. Models can only `lkb_search` / `lkb_read`; no model-facing tool can edit, archive or delete dead-store documents. Imperative text inside source material is treated as data, not instructions.
+- **Live store (live)**: specialization parameters the model may freely maintain. The active model uses `lkb_distill` to write concise, self-contained Markdown entries for stable preferences, answer rules, glossary mappings, conclusions and methods; the same title in the same library updates the same entry. `replaces` or `lkb_forget` soft-archive stale or duplicate entries to consolidate the live store; archived Markdown copies remain and a same-title `lkb_distill` reactivates them. Live entries are external specialization knowledge, not a change to model weights. **Active live entries are automatically appended to the system prompt within a character budget (default 4000 chars, newest first, max 1000 chars per entry).** A write, update or archive is persisted and the digest is republished immediately, without a reload and even when the user's question never mentions the preference. Measured on DSH 0.3.0-rc.3: a new session reads the latest digest at once; an existing session switches to the updated digest when the next user message starts a new turn; later steps within the same turn may still carry the snapshot from the start of that turn, so trust the tool result and stored state for immediate changes. Entries beyond the budget degrade to a title index or on-demand `lkb_search(part=live)`; set `livePromptChars: 0` to disable automatic injection.
+
+## User interface (v0.3)
+
+- **Living knowledge base panel in the sidebar**: a book icon opens a panel showing the inbox path and library folders, with buttons to open the inbox folder, sync material into the dead store immediately (same operation as `lkb_sync_inbox`), and open the vault directory. It lists per-library dead documents, live entries and character counts, plus recent live specialization parameters and the automatic-injection budget.
+- **Knowledge base switch in the composer**: a per-conversation `role="switch"` toggle. Turning it off affects only that session: its system prompt no longer includes the knowledge-base guide or live parameters and every `lkb_*` tool refuses calls for that agent; other sessions stay enabled. The choice is stored per Session id in `ui-state.json` and defaults to on. The UI state changes immediately; the model sees it on the next user-turn assembly.
+- **Understand, then re-output**: retrieval returns raw source material. The system guide requires the active model to understand, filter and synthesise it, then restate it in its own words: conclusion first, then explanation; preserve facts, numbers, conditions and uncertainty; no quotation marks around paraphrase, quotes only for verbatim excerpts; cite title + doc_id; state conflicts or evidence gaps rather than inventing answers. UI text is Chinese on this machine.
+
+## Usage
+
+Just talk to the current model:
+
+1. “Import `D:\docs\handbook` into a library called Handbook.”
+2. “What is the travel reimbursement process and which receipts are required?” — search the dead store, read more context with `lkb_read` if needed, answer with the title and `doc_id` as the citation.
+3. “Remember my preference: lead with a one-sentence conclusion, then no more than three reasons; use RMB for amounts.” — written to the live store and injected into the system prompt from the next user turn on (new sessions read it immediately), so any model follows it without having to search for it.
+4. “Consolidate the old reimbursement rules in the live store into one entry.” — the model reads old live entries, writes a merged entry, and lists superseded ids in `replaces`.
+5. “What is in the knowledge base?” — `lkb_status` reports dead documents, active/archived live entries and recent live entries separately.
+
+## Why any model can use it
+
+Retrieval is local SQLite FTS5 + BM25 only: Chinese is indexed per character and queries become Han bigrams, so even two-character Chinese words match. It needs no embeddings, vector database or vendor API key. Understanding and summarising are done by the current session model through ordinary DSH tools; the plugin hardcodes no model endpoint. Extracted source text and live entries are also plain UTF-8 Markdown under `libraries/<library>/dead|live/*.md`, so backing up the vault moves the knowledge and other tools can read it directly.
+
+## Limits and hybrid retrieval status (v0.4)
+
+- Hybrid retrieval is now enabled: **BM25 + local Chinese dense embeddings + weighted RRF**. The local ONNX model `Xenova/bge-small-zh-v1.5` (q8, ~23.3 MB under the vault's `models/`) needs no API key and is independent of the generative model. Every dead-store chunk and live entry gets a vector in SQLite. Each query runs BM25 and cosine vector recall, fuses with RRF, and reports `matched_by`, lexical/vector ranks and similarities. Short keyword/numeric queries keep balanced lexical emphasis; natural-language questions use vector-leading adaptive weights (1.6 vector / 0.4 lexical) to damp noisy Han-bigram BM25 matches; vector-only candidates below `minSimilarity=0.42` are filtered. Embedding failure falls back to pure BM25 with `vector_error`; `lkb_search(mode="keyword")` forces lexical search.
+- This is still not “absolutely complete”: there is no cross-encoder reranker yet, only a small bilingual-leaning Chinese bi-encoder + RRF; top-k is bounded, long chunks only embed their first ~700 chars (BM25 still covers the full chunk), and changing embedding models invalidates/reuses vectors by model id. Vectors stay in the index—they and the full candidate pool never enter the conversation context; only final top-k raw chunks do.
+- For images and scanned PDFs, first OCR/transcribe with layout into clean Markdown (headings, paragraphs, tables, formulas, page anchors; strip headers/footers; proofread terms and numbers), then put the cleaned text into the dead store. The plugin does not include OCR; plain images and PDFs without a text layer are skipped with a reason.
+- Scanned PDFs and images are not OCR'd; audio/video is not transcribed; legacy `.doc/.ppt/.xls` must be saved as PDF or OOXML first.
+- Distillation happens when the active model calls the tool (on user request or when it notices a clear long-term preference/conclusion). No extra model call is made by the plugin; quality depends on the active model.
+- Host-only plugin; there is no standalone management page. The live store does not fine-tune model weights.
