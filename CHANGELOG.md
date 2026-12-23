@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.1 — Slider switch and startup-race fix
+
+- Redesigned the composer knowledge switch as a real sliding toggle: a compact track + knob (`role="switch"`, `aria-checked`), knob slides right with brand highlight when on and left/grey when off.
+- Fixed the switch sometimes refusing to turn off (HTTP 404/405 from the Client UI API): route registration no longer reads `ctx.get('webServer')` once during plugin apply. The Host now uses Cordis optional-service `ctx.inject(['webServer'], …)`, so UI routes are registered whenever the HTTP carrier becomes active, even if it starts after the plugin.
+- Added a regression self-test that applies the plugin while `webServer` is unavailable, then activates it and verifies all five routes register. Self-test suite is now 131 checks.
+
 ## v0.4.0 — Hybrid semantic retrieval
 
 - Added optional local semantic retrieval through `@huggingface/transformers` and `Xenova/bge-small-zh-v1.5` (ONNX q8, about 24 MB), independent of the generative model and without any API key.

@@ -1,6 +1,6 @@
 {
   "name": "dsh-living-kb",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "活知识库：把本地资料整理成任何 DSH 模型都能检索、阅读、引用和持续沉淀的本地知识库；多库、每库分只读死库与可编辑活库，桌面投料区一键同步；BM25 词面 + 本地中文语义向量混合检索（RRF 融合、失败自动回退），向量模型独立于生成模型、无需 API Key。",
   "type": "module",

@@ -157,8 +157,12 @@ function apply(ctx, config) {
     return targetPath
   }
 
-  const web = ctx.get('webServer')
-  if (web && typeof web.register === 'function') {
+  // webServer may activate after this plugin. Use Cordis' optional-service
+  // injection so the routes are registered whenever (and only when) the
+  // carrier becomes available; ctx.get() once at apply time raced startup.
+  const mountUiRoutes = (webCtx) => {
+    const web = webCtx.webServer
+    if (!web || typeof web.register !== 'function') return
     const routes = [
       {
         path: '/living-kb/api/state',
@@ -239,8 +243,15 @@ function apply(ctx, config) {
       },
     ]
     for (const route of routes) {
-      ctx.effect(() => web.register({ kind: 'exact', path: route.path, handler: route.handler }))
+      webCtx.effect(() => web.register({ kind: 'exact', path: route.path, handler: route.handler }))
     }
+  }
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], (webCtx) => mountUiRoutes(webCtx))
+  } else {
+    // Lightweight test/legacy contexts may expose only ctx.get().
+    const web = ctx.get('webServer')
+    if (web) mountUiRoutes({ webServer: web, effect: (fn) => ctx.effect(fn) })
   }
 }
 

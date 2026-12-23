@@ -40,6 +40,8 @@ const tools = new Map()
 const sections = []
 const cleanups = []
 const routes = new Map()
+let webServerAvailable = false
+const pendingWebServerInjections = []
 const fakeWebServer = {
   register(route) {
     routes.set(route.path, route)
@@ -48,7 +50,9 @@ const fakeWebServer = {
 }
 const ctx = {
   get(service) {
-    if (service === 'webServer') return fakeWebServer
+    // Simulate the real startup race: webServer is not active yet when the
+    // plugin is applied, and becomes available only afterwards.
+    if (service === 'webServer') return webServerAvailable ? fakeWebServer : undefined
     if (service !== 'systemPrompt') return undefined
     return {
       section(sectionValue) {
@@ -63,11 +67,24 @@ const ctx = {
       return () => { tool.disposed = true }
     },
   },
+  inject(services, callback) {
+    if (services.includes('webServer')) pendingWebServerInjections.push(callback)
+  },
   effect(callback) {
     const dispose = callback()
     cleanups.push(dispose)
     return dispose
   },
+}
+function activateWebServer() {
+  webServerAvailable = true
+  for (const callback of pendingWebServerInjections.splice(0)) {
+    callback({
+      webServer: fakeWebServer,
+      get: ctx.get,
+      effect: ctx.effect,
+    })
+  }
 }
 
 const call = async (name, args = {}, exec) => {
@@ -111,7 +128,12 @@ try {
   ok(tools.size === 7, '注册 7 个工具')
   ok(['lkb_status', 'lkb_ingest', 'lkb_sync_inbox', 'lkb_search', 'lkb_read', 'lkb_distill', 'lkb_forget'].every((n) => tools.has(n)), '工具名齐全')
   ok(fs.existsSync(path.join(dataRoot, 'inbox')), '默认投料区 inbox 已创建')
+  ok(routes.size === 0, 'webServer 尚未激活时插件正常加载，不因 ctx.get 为空而跳过路由')
+  ok(pendingWebServerInjections.length === 1, '通过 Cordis ctx.inject 等待可选 webServer 服务')
+  activateWebServer()
   ok(['/living-kb/api/state', '/living-kb/api/session', '/living-kb/api/toggle', '/living-kb/api/sync', '/living-kb/api/open'].every((p) => routes.has(p)), '注册 5 个 Client UI HTTP 入口')
+  const clientSource = fs.readFileSync(path.join(here, 'client.js'), 'utf8')
+  ok(clientSource.includes('dsh-lkb-track') && clientSource.includes('dsh-lkb-knob') && clientSource.includes('translateX(12px)'), '输入栏开关是带滑动轨与滑块的 switch 控件')
   ok(activeSections().length === 1 && typeof activeSections()[0].text === 'function', '系统提示词按目标 Agent/会话动态求值')
   ok(promptText().includes('死库') && promptText().includes('活库') && promptText().includes('自动附加在本节末尾'), '系统提示词说明活库/死库边界与自动加载')
   ok(!promptText().includes('活库特化参数（自动加载）'), '活库为空时不注入多余特化参数块')

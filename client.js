@@ -32,12 +32,16 @@ window.__ModuleLoader__.load({
     }
 
     const TOGGLE_CSS = `
-.dsh-lkb-switch{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px 0 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1,#d9d9d9);background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:13px;line-height:1;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s;box-sizing:border-box}
-.dsh-lkb-switch:hover{color:var(--dsw-alias-label-primary,#111);border-color:var(--dsw-alias-border-l2,#aaa)}
-.dsh-lkb-switch.is-on{color:var(--dsw-alias-brand-primary,#2563eb);border-color:var(--dsw-alias-brand-primary,#2563eb);background:var(--dsw-alias-bg-layer-2,rgba(37,99,235,.08))}
+.dsh-lkb-switch{display:inline-flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 6px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--dsw-alias-label-secondary,#666);font:inherit;font-size:13px;line-height:1;cursor:pointer;white-space:nowrap;box-sizing:border-box;transition:background .15s,color .15s;outline:none}
+.dsh-lkb-switch:hover{color:var(--dsw-alias-label-primary,#111);background:var(--dsw-alias-bg-layer-2,#f1f3f5)}
+.dsh-lkb-switch.is-on{color:var(--dsw-alias-label-primary,#111)}
 .dsh-lkb-switch:disabled{opacity:.6;cursor:default}
-.dsh-lkb-switch-dot{width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.35}
-.dsh-lkb-switch.is-on .dsh-lkb-switch-dot{opacity:1}
+.dsh-lkb-switch:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:2px}
+.dsh-lkb-switch-label{user-select:none}
+.dsh-lkb-track{position:relative;display:inline-block;width:30px;height:18px;border-radius:999px;background:var(--dsw-alias-state-idle-primary,#b8bec8);opacity:.55;transition:background .18s ease,opacity .18s ease;flex:none}
+.dsh-lkb-switch.is-on .dsh-lkb-track{background:var(--dsw-alias-brand-primary,#2563eb);opacity:1}
+.dsh-lkb-knob{position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.28);transition:transform .18s ease}
+.dsh-lkb-switch.is-on .dsh-lkb-knob{transform:translateX(12px)}
 `
 
     function KnowledgeToggle(props) {
@@ -98,8 +102,10 @@ window.__ModuleLoader__.load({
           className: `dsh-lkb-switch${enabled ? ' is-on' : ''}`,
         },
           h(BookIcon, { size: 15 }),
-          h('span', null, '知识库'),
-          h('span', { className: 'dsh-lkb-switch-dot', 'aria-hidden': true }),
+          h('span', { className: 'dsh-lkb-switch-label' }, '知识库'),
+          h('span', { className: 'dsh-lkb-track', 'aria-hidden': true },
+            h('span', { className: 'dsh-lkb-knob' }),
+          ),
         ),
       )
     }
